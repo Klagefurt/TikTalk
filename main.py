@@ -56,6 +56,38 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
   return User(**user_dict)
 
 
+class RefreshRequest(BaseModel):
+  refresh_token: str
+
+
+@app.post("/auth/refresh", response_model=TokenResponse)
+async def refresh_token(payload: RefreshRequest):
+  mock_prefix = "mock_refresh_token_"
+
+  if not payload.refresh_token.startswith(mock_prefix):
+    raise HTTPException(
+      status_code=status.HTTP_401_UNAUTHORIZED,
+      detail="Invalid Refresh Token"
+    )
+
+  target_password = payload.refresh_token.replace(mock_prefix, "")
+
+  user = next((u for u in test_users if u["password"] == target_password), None)
+
+  if user:
+    # Return new tokens, so as by login
+    return {
+      "access_token": f"mock_access_{user["username"]}",
+      "refresh_token": f"mock_refresh_token_{user["password"]}",
+      "token_type": "bearer"
+    }
+
+  raise HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Session expired. Please log in again."
+  )
+
+
 @app.post("/auth/token", response_model=TokenResponse)
 async def login(payload: TokenRequest):
   # Lock for user by username, password
